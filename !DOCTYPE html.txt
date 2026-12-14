@@ -1,0 +1,2093 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>작업환경측정 중량분석 자동화 프로그램</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS (xlsx) CDN -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <!-- Fonts: Noto Sans KR, Inter, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'Inter', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #e2e8f0; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+    .dropzone-active {
+      border-color: #4f46e5 !important;
+      background-color: #eef2ff !important;
+    }
+    .mode-card-active {
+      border-color: #4f46e5 !important;
+      background-color: #eef2ff !important;
+      box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.15);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Header -->
+  <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-30 border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between py-3 gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center text-indigo-300 shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
+              작업환경측정 중량분석 자동화
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">3-STEP PRO</span>
+            </h1>
+            <p class="text-xs text-slate-400">캡처 AI 분석 → 전회 초과율 미리보기 &amp; ±% 범위 설정 → 포인트별 4줄 가로 출력</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="btn-api-key" onclick="openApiKeyModal()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-200 text-xs sm:text-sm font-medium border border-slate-700 transition flex items-center gap-1.5">
+            <span id="api-key-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span id="api-key-btn-label">API 키 설정</span>
+          </button>
+          <button onclick="openFilterModal()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-indigo-200 text-xs sm:text-sm font-medium border border-slate-700 transition flex items-center gap-1.5">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+            </svg>
+            필터 무게 그룹 관리
+          </button>
+          <button onclick="openFormulaModal()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium border border-slate-700 transition flex items-center gap-1.5">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            수식 안내
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="flex gap-1 pt-1">
+        <button id="tab-btn-gen" onclick="switchTab('gen')" class="px-4 py-2.5 text-sm font-semibold rounded-t-lg border-b-2 border-indigo-400 text-indigo-300 bg-slate-800/80 transition">
+          1. 이미지 분석 &amp; 역산 생성기
+        </button>
+        <button id="tab-btn-val" onclick="switchTab('val')" class="px-4 py-2.5 text-sm font-medium rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/40 transition">
+          2. 정산 및 수식 검증기
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- ========================================== -->
+    <!-- TAB 1: 3단계 워크플로우 -->
+    <!-- ========================================== -->
+    <section id="tab-gen" class="space-y-6">
+
+      <!-- Stepper Indicator -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 px-5 py-3.5">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="flex items-center gap-3">
+            <span id="step-badge-1" class="w-7 h-7 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0">1</span>
+            <div>
+              <div class="text-xs font-bold text-slate-900">1단계: 대장 캡처 / 데이터 입력</div>
+              <div class="text-[11px] text-slate-500">이미지 붙여넣기(Ctrl+V) · AI 자동 파싱</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <span id="step-badge-2" class="w-7 h-7 rounded-full bg-slate-200 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0">2</span>
+            <div>
+              <div class="text-xs font-bold text-slate-800">2단계: 전회 초과율 미리보기 &amp; ±% 설정</div>
+              <div class="text-[11px] text-slate-500">그대로 진행 / ±% 변동 / 범위 지정</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <span id="step-badge-3" class="w-7 h-7 rounded-full bg-slate-200 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0">3</span>
+            <div>
+              <div class="text-xs font-bold text-slate-800">3단계: 포인트별 4줄 출력 &amp; 개별 복사</div>
+              <div class="text-[11px] text-slate-500">항목별 가로 1줄(3개) 원클릭 복사 · 진행률 추적</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========================================== -->
+      <!-- STEP 1: 이미지 캡처 업로드 / 붙여넣기 & TSV 입력 -->
+      <!-- ========================================== -->
+      <div id="step1-section" class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-xs font-bold">STEP 1</span>
+              대장 캡처 업로드 또는 엑셀(TSV) 붙여넣기
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">화면 어디서나 <kbd class="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded text-[11px] font-mono">Ctrl+V</kbd>로 캡처 이미지를 붙여넣거나, 파일 업로드 후 AI 분석을 실행하세요.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="loadSampleData()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300 transition">
+              예시 데이터 불러오기
+            </button>
+            <button onclick="toggleTsvPanel()" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold border border-indigo-200 transition">
+              엑셀 텍스트(TSV) 직접 입력
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <!-- Image Dropzone -->
+          <div class="lg:col-span-7 space-y-3">
+            <div id="dropzone"
+                 onclick="document.getElementById('image-file-input').click()"
+                 class="border-2 border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50 hover:bg-indigo-50/30 rounded-xl p-6 text-center cursor-pointer transition">
+              <input type="file" id="image-file-input" accept="image/*" class="hidden" onchange="handleFileSelect(event)">
+              <div id="dropzone-placeholder" class="space-y-2 py-2">
+                <div class="w-12 h-12 mx-auto rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                </div>
+                <p class="text-sm font-bold text-slate-700">대장 캡처 이미지를 클릭·드래그하거나 <span class="text-indigo-600">Ctrl+V</span>로 붙여넣기</p>
+                <p class="text-xs text-slate-500">기입력 행은 자동 제외하고 비어있는 입력 대상 시료만 추출합니다.</p>
+              </div>
+              <div id="image-preview-wrap" class="hidden space-y-2">
+                <img id="image-preview" src="" alt="캡처 미리보기" class="max-h-56 mx-auto rounded-lg border border-slate-200 shadow-sm object-contain bg-white" />
+                <p id="image-info-text" class="text-xs text-slate-500"></p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-ai-analyze" onclick="analyzeImageWithAI()" disabled
+                      class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                </svg>
+                <span id="btn-ai-text">AI 이미지 자동 분석 실행</span>
+              </button>
+              <button onclick="clearImage()" class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold border border-slate-300 transition">
+                이미지 지우기
+              </button>
+            </div>
+          </div>
+
+          <!-- Metadata & Summary Stats -->
+          <div class="lg:col-span-5 space-y-4">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">측정일</label>
+                <input type="text" id="meta-date" placeholder="예: 2026-12-14" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">사업장명</label>
+                <input type="text" id="meta-workplace" placeholder="예: (주)코스맥스" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+              </div>
+            </div>
+
+            <!-- Analysis Summary Cards -->
+            <div class="grid grid-cols-3 gap-2.5">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
+                <div class="text-[11px] text-slate-500 font-medium">전체 인식</div>
+                <div id="stat-total" class="num text-lg font-bold text-slate-800 mt-0.5">0</div>
+              </div>
+              <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-center">
+                <div class="text-[11px] text-indigo-600 font-semibold">입력 대상</div>
+                <div id="stat-target" class="num text-lg font-bold text-indigo-700 mt-0.5">0</div>
+              </div>
+              <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-center">
+                <div class="text-[11px] text-emerald-700 font-medium">기입력 제외</div>
+                <div id="stat-filled" class="num text-lg font-bold text-emerald-700 mt-0.5">0</div>
+              </div>
+            </div>
+
+            <!-- Filter Group Breakdown -->
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <div class="text-[11px] font-bold text-slate-600">분진 / 필터 그룹별 분류</div>
+              <div id="stat-groups" class="flex flex-wrap gap-1.5 text-xs text-slate-500">
+                <span>데이터를 불러오면 자동 분류됩니다.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Collapsible TSV Direct Paste Panel -->
+        <div id="tsv-paste-panel" class="hidden pt-4 border-t border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-slate-700">엑셀 탭(Tab) 구분 텍스트 붙여넣기 <span class="font-normal text-slate-500">(순서: 시료번호 / 근로자 / 유해인자 / 공시료번호 / 시간 / 유량 / OEL / 전회TWA)</span></label>
+            <button onclick="parseTsvInput()" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+              텍스트 파싱 적용
+            </button>
+          </div>
+          <textarea id="tsv-input-area" rows="5" placeholder="14D801	박관희	규산염	14D800	365	2.032	8	0.28500"
+                    class="num w-full p-3 text-xs border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+        </div>
+      </div>
+
+      <!-- ========================================== -->
+      <!-- STEP 2: 전회 초과율 미리보기 & ±% 설정 -->
+      <!-- ========================================== -->
+      <div id="step2-section" class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-xs font-bold">STEP 2</span>
+              전회 초과율 미리보기 &amp; 진행 방식 설정
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">전회치 대비 초과율(%)을 확인하고 그대로 진행할지, ±% 변동 범위를 줄지 설정한 뒤 생성하세요.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200 cursor-pointer">
+              <input type="checkbox" id="opt-show-filled" onchange="renderStep2Table()" class="rounded text-indigo-600 focus:ring-indigo-500">
+              기입력 행도 함께 보기
+            </label>
+            <button onclick="addEmptyRow()" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold border border-indigo-200 transition">
+              + 행 추가
+            </button>
+          </div>
+        </div>
+
+        <!-- Progress Mode Selector (3 Cards) -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <!-- Mode 1: Keep -->
+          <div id="mode-card-keep" onclick="setProgressMode('keep')"
+               class="cursor-pointer rounded-xl border-2 border-slate-200 p-3.5 transition hover:border-indigo-300 space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-900">① 전회치 그대로 진행 (±0%)</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">유지</span>
+            </div>
+            <p class="text-[11px] text-slate-500 leading-relaxed">전회 초과율(%)을 그대로 유지하여 무게만 자연스럽게 역산합니다.</p>
+          </div>
+
+          <!-- Mode 2: Shift -->
+          <div id="mode-card-shift" onclick="setProgressMode('shift')"
+               class="mode-card-active cursor-pointer rounded-xl border-2 border-slate-200 p-3.5 transition hover:border-indigo-300 space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-900">② 전회치 기준 ±% 범위 변동</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">권장</span>
+            </div>
+            <p class="text-[11px] text-slate-500 leading-relaxed">전회 초과율에서 지정한 변동폭(%p)만큼 증감하여 현장 추이를 반영합니다.</p>
+          </div>
+
+          <!-- Mode 3: Direct -->
+          <div id="mode-card-direct" onclick="setProgressMode('direct')"
+               class="cursor-pointer rounded-xl border-2 border-slate-200 p-3.5 transition hover:border-indigo-300 space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-900">③ 직접 초과율 범위 지정</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">일괄</span>
+            </div>
+            <p class="text-[11px] text-slate-500 leading-relaxed">전회치와 무관하게 모든 시료를 지정한 최소~최대 초과율(%) 범위로 생성합니다.</p>
+          </div>
+        </div>
+
+        <!-- Detailed Algorithm Controls -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3.5">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+            <!-- Shift Range Controls -->
+            <div id="ctrl-shift-wrap" class="md:col-span-5 grid grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">변동 최소 (%p)</label>
+                <input type="number" id="opt-shift-min" step="0.1" min="0" max="30" value="1.5" oninput="renderStep2Table()"
+                       class="num w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">변동 최대 (%p)</label>
+                <input type="number" id="opt-shift-max" step="0.1" min="0" max="30" value="3.0" oninput="renderStep2Table()"
+                       class="num w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">변동 방향</label>
+                <select id="opt-shift-dir" onchange="renderStep2Table()"
+                        class="w-full px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                  <option value="both">± 랜덤</option>
+                  <option value="up">+ 증가만</option>
+                  <option value="down">- 감소만</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Direct / Fallback Range Controls -->
+            <div class="md:col-span-4 grid grid-cols-2 gap-2.5">
+              <div>
+                <label id="lbl-direct-min" class="block text-[11px] font-bold text-slate-600 mb-1">전회치 없음 최소 (%)</label>
+                <input type="number" id="opt-direct-min" step="0.1" min="0.5" max="49" value="2.0" oninput="renderStep2Table()"
+                       class="num w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+              </div>
+              <div>
+                <label id="lbl-direct-max" class="block text-[11px] font-bold text-slate-600 mb-1">전회치 없음 최대 (%)</label>
+                <input type="number" id="opt-direct-max" step="0.1" min="0.5" max="49.9" value="6.5" oninput="renderStep2Table()"
+                       class="num w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+              </div>
+            </div>
+
+            <!-- Group Sync Checkbox -->
+            <div class="md:col-span-3 flex flex-col gap-1.5 pb-1">
+              <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
+                <input type="checkbox" id="opt-group-sync" checked class="rounded text-indigo-600 focus:ring-indigo-500">
+                동일 공시료 그룹 변동방향 연동
+              </label>
+            </div>
+          </div>
+
+          <!-- Blank Weight Variation (ΔB) Range Controls -->
+          <div class="pt-3 border-t border-slate-200/80 grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+            <div class="md:col-span-4 pb-1">
+              <label class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 cursor-pointer">
+                <input type="checkbox" id="opt-zero-blank" onchange="toggleBlankRangeInputs()" class="rounded text-indigo-600 focus:ring-indigo-500">
+                공시료 변화량(ΔB) 0.00000 고정
+              </label>
+              <p class="text-[11px] text-slate-500 mt-0.5">해제 시 아래 지정 범위 내에서 공시료 변화량(B₂-B₁)을 난수 생성합니다.</p>
+            </div>
+            <div id="ctrl-blank-range-wrap" class="md:col-span-5 grid grid-cols-2 gap-2.5 transition">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">공시료 ΔB 최소 (g)</label>
+                <input type="number" id="opt-blank-min" step="0.00001" min="-0.00010" max="0.00050" value="0.00000"
+                       class="num w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">공시료 ΔB 최대 (g)</label>
+                <input type="number" id="opt-blank-max" step="0.00001" min="-0.00010" max="0.00050" value="0.00002"
+                       class="num w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+              </div>
+            </div>
+            <div class="md:col-span-3 flex flex-wrap gap-1.5 pb-0.5">
+              <button type="button" onclick="applyBlankPreset(0, 0)" class="px-2 py-1 rounded bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-600 border border-slate-300 transition">0 고정</button>
+              <button type="button" onclick="applyBlankPreset(0, 0.00002)" class="px-2 py-1 rounded bg-white hover:bg-slate-100 text-[11px] font-semibold text-indigo-700 border border-indigo-200 transition">0~0.00002</button>
+              <button type="button" onclick="applyBlankPreset(-0.00001, 0.00002)" class="px-2 py-1 rounded bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-600 border border-slate-300 transition">-1~+2눈금</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Editable Preview Table -->
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100 text-slate-600 border-b border-slate-200">
+                <th class="p-2.5 font-semibold w-24">시료번호</th>
+                <th class="p-2.5 font-semibold w-20">근로자</th>
+                <th class="p-2.5 font-semibold min-w-[110px]">유해인자</th>
+                <th class="p-2.5 font-semibold w-24">공시료번호</th>
+                <th class="p-2.5 font-semibold w-28">필터그룹</th>
+                <th class="p-2.5 font-semibold w-16 text-right">시간</th>
+                <th class="p-2.5 font-semibold w-20 text-right">유량</th>
+                <th class="p-2.5 font-semibold w-16 text-right">OEL</th>
+                <th class="p-2.5 font-semibold w-24 text-right">전회치(TWA)</th>
+                <th class="p-2.5 font-semibold w-32">전회 초과율</th>
+                <th class="p-2.5 font-semibold w-28 text-right">예상 금회(%)</th>
+                <th class="p-2.5 font-semibold w-10 text-center">삭제</th>
+              </tr>
+            </thead>
+            <tbody id="step2-tbody" class="divide-y divide-slate-200 bg-white"></tbody>
+          </table>
+        </div>
+
+        <!-- Generate Action Button -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
+          <p class="text-xs text-slate-500">
+            • 모든 시료는 <strong>노출기준 50% 미만(최대 49.9%)</strong> 및 <strong>ΔW &gt; ΔB</strong> 물리법칙이 자동 보장됩니다.
+          </p>
+          <button onclick="generateAll()"
+                  class="w-full sm:w-auto px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-md hover:shadow-lg transition flex items-center justify-center gap-2">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+            이 설정으로 중량 데이터 생성하기
+          </button>
+        </div>
+      </div>
+
+      <!-- ========================================== -->
+      <!-- STEP 3: 포인트별 4줄 입력 카드 & 진행률 추적 -->
+      <!-- ========================================== -->
+      <div id="step3-section" class="space-y-6 hidden">
+
+        <!-- 3-1. 상단 컨트롤 & 전체 진행률 바 -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-4">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-800 flex items-center gap-2 flex-wrap">
+                <span class="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-xs font-bold">STEP 3</span>
+                포인트별 입력 카드 (전공시료 · 후공시료 · 포집전 · 포집후)
+                <span id="summary-count-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">0건 PASS</span>
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">각 항목의 <strong>[복사]</strong> 버튼 또는 숫자 영역을 클릭한 뒤, 프로그램 입력창의 해당 항목 첫 번째 칸에 바로 붙여넣으세요.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="resetCopyState()" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300 transition">
+                복사 상태 초기화
+              </button>
+              <button onclick="generateAll()" class="px-3.5 py-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold border border-indigo-200 transition">
+                ↻ 난수 다시 뽑기
+              </button>
+              <button onclick="downloadExcel()" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                엑셀(.xlsx) 다운로드
+              </button>
+            </div>
+          </div>
+
+          <!-- Progress Bar & Copy Delimiter Toggle -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+            <div class="lg:col-span-5 space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-slate-700">전체 입력 진행률</span>
+                <span id="progress-text" class="num font-bold text-indigo-700">완료 0 / 0 포인트 (0%)</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+            <div class="lg:col-span-7 flex flex-col sm:flex-row sm:items-center lg:justify-end gap-2.5 flex-wrap">
+              <label class="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-800 bg-indigo-50 px-3 py-1.5 rounded-lg border border-indigo-200 cursor-pointer shrink-0">
+                <input type="checkbox" id="opt-dedup-blank" checked onchange="onDedupBlankChange()" class="rounded text-indigo-600 focus:ring-indigo-500">
+                동일 공시료 전/후공시료 1회만 출력
+              </label>
+              <div class="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 text-xs">
+                <button id="delim-btn-tab" onclick="setCopyDelimiter('tab')" class="px-3 py-1.5 rounded-md font-bold bg-indigo-600 text-white transition">
+                  탭(Tab) 가로 1줄 — 프로그램용
+                </button>
+                <button id="delim-btn-newline" onclick="setCopyDelimiter('newline')" class="px-3 py-1.5 rounded-md font-semibold text-slate-600 hover:bg-slate-100 transition">
+                  줄바꿈(Enter) 세로 3줄 — 엑셀용
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Point Cards Grid -->
+          <div id="point-cards-container" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+        </div>
+
+        <!-- 3-2. 보조 패널: 순수 4줄 텍스트 보기 (접기/펼치기) -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+          <button onclick="toggleAuxPanel('aux-pure-text')" class="w-full px-5 py-3.5 bg-slate-50 hover:bg-slate-100 flex items-center justify-between text-left transition">
+            <div>
+              <span class="text-sm font-bold text-slate-800">순수 4줄 텍스트 보기 (포인트별 가로 4줄 · 보조용)</span>
+              <span class="ml-2 text-xs text-slate-500">전공시료 / 후공시료 / 포집전 / 포집후 각 3개 탭 구분</span>
+            </div>
+            <span id="aux-pure-text-icon" class="text-xs font-bold text-slate-500">펼치기 ▼</span>
+          </button>
+          <div id="aux-pure-text" class="hidden p-5 border-t border-slate-200 space-y-3">
+            <div class="flex justify-end">
+              <button onclick="copyText(document.getElementById('pure-4line-output').value, '순수 4줄 텍스트 전체가 복사되었습니다.')" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition">
+                텍스트 전체 복사
+              </button>
+            </div>
+            <textarea id="pure-4line-output" readonly rows="12" class="num w-full p-4 text-xs sm:text-sm bg-slate-900 text-emerald-300 rounded-xl border border-slate-800 focus:outline-none leading-relaxed"></textarea>
+          </div>
+        </div>
+
+        <!-- 3-3. 보조 패널: 역산 결과 검증 요약 테이블 (접기/펼치기) -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+          <button onclick="toggleAuxPanel('aux-summary-table')" class="w-full px-5 py-3.5 bg-slate-50 hover:bg-slate-100 flex items-center justify-between text-left transition">
+            <div>
+              <span class="text-sm font-bold text-slate-800">역산 결과 검증 요약 테이블</span>
+              <span class="ml-2 text-xs text-slate-500">전회%, 금회%, 증감(%p), 산출농도(C), ΔW/ΔB 확인</span>
+            </div>
+            <span id="aux-summary-table-icon" class="text-xs font-bold text-slate-500">접기 ▲</span>
+          </button>
+          <div id="aux-summary-table" class="p-5 border-t border-slate-200">
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-800 text-slate-200">
+                    <th class="p-2.5 font-semibold">시료번호</th>
+                    <th class="p-2.5 font-semibold">근로자</th>
+                    <th class="p-2.5 font-semibold">유해인자</th>
+                    <th class="p-2.5 font-semibold text-right">전회 초과율</th>
+                    <th class="p-2.5 font-semibold text-right">금회 농도(C)</th>
+                    <th class="p-2.5 font-semibold text-right">금회 초과율</th>
+                    <th class="p-2.5 font-semibold text-right">증감(%p)</th>
+                    <th class="p-2.5 font-semibold text-right">ΔW (g)</th>
+                    <th class="p-2.5 font-semibold text-right">ΔB (g)</th>
+                    <th class="p-2.5 font-semibold text-center">검증</th>
+                  </tr>
+                </thead>
+                <tbody id="summary-tbody" class="divide-y divide-slate-200 bg-white num"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 2: 정산 및 수식 검증기 -->
+    <!-- ========================================== -->
+    <section id="tab-val" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-5">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-800">측정값 입력 (정산 및 검증)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">전/후 공시료 및 측정시료 무게(g), 유량, 시간, 노출기준을 입력하면 즉시 계산됩니다.</p>
+            </div>
+            <button onclick="fillValidatorExample()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300 transition">
+              예시값 채우기
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">전공시료 무게 B₁ (g)</label>
+              <input type="number" id="val-b1" step="0.00001" value="0.04394" oninput="calculateValidator()" class="num w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">후공시료 무게 B₂ (g)</label>
+              <input type="number" id="val-b2" step="0.00001" value="0.04394" oninput="calculateValidator()" class="num w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">포집전 무게 W₁ (g)</label>
+              <input type="number" id="val-w1" step="0.00001" value="0.04421" oninput="calculateValidator()" class="num w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">포집후 무게 W₂ (g)</label>
+              <input type="number" id="val-w2" step="0.00001" value="0.04467" oninput="calculateValidator()" class="num w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">평균 유량 Q (L/min)</label>
+              <input type="number" id="val-q" step="0.001" value="2.043" oninput="calculateValidator()" class="num w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">포집 시간 T (min)</label>
+              <input type="number" id="val-t" step="1" value="360" oninput="calculateValidator()" class="num w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-bold text-slate-700 mb-1">노출기준 OEL (mg/m³)</label>
+              <input type="number" id="val-oel" step="0.1" value="5" oninput="calculateValidator()" class="num w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-slate-900 text-white rounded-xl shadow-md p-6 flex flex-col justify-between space-y-6">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 class="text-sm font-bold text-slate-300 uppercase tracking-wider">실시간 검증 결과</h3>
+              <span id="val-status-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">PASS (정상)</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div class="p-3 rounded-lg bg-slate-800/70 border border-slate-700/70">
+                <div class="text-slate-400 mb-1">측정시료 변화량 (ΔW)</div>
+                <div id="val-dw" class="num text-base font-bold text-white">0.00046 g</div>
+              </div>
+              <div class="p-3 rounded-lg bg-slate-800/70 border border-slate-700/70">
+                <div class="text-slate-400 mb-1">공시료 변화량 (ΔB)</div>
+                <div id="val-db" class="num text-base font-bold text-white">0.00000 g</div>
+              </div>
+              <div class="p-3 rounded-lg bg-slate-800/70 border border-slate-700/70">
+                <div class="text-slate-400 mb-1">순 포집량 (ΔW - ΔB)</div>
+                <div id="val-net" class="num text-base font-bold text-emerald-400">0.00046 g</div>
+              </div>
+              <div class="p-3 rounded-lg bg-slate-800/70 border border-slate-700/70">
+                <div class="text-slate-400 mb-1">총 채취량 (Q × T)</div>
+                <div id="val-vol" class="num text-base font-bold text-slate-200">735.48 L</div>
+              </div>
+            </div>
+
+            <div class="space-y-3 pt-2">
+              <div class="flex items-center justify-between p-3.5 rounded-xl bg-slate-800 border border-slate-700">
+                <span class="text-xs font-semibold text-slate-300">산출 농도 C (mg/m³)</span>
+                <span id="val-c" class="num text-xl font-bold text-emerald-400">0.62544</span>
+              </div>
+              <div class="flex items-center justify-between p-3.5 rounded-xl bg-slate-800 border border-slate-700">
+                <span class="text-xs font-semibold text-slate-300">8시간 TWA (C × T/480)</span>
+                <span id="val-twa" class="num text-xl font-bold text-sky-400">0.46908</span>
+              </div>
+              <div class="flex items-center justify-between p-3.5 rounded-xl bg-slate-800 border border-slate-700">
+                <span class="text-xs font-semibold text-slate-300">노출기준 대비 초과율 (%)</span>
+                <div class="text-right">
+                  <div id="val-pct-c" class="num text-lg font-bold text-amber-300">12.51 % <span class="text-[11px] font-normal text-slate-400">(C 기준)</span></div>
+                  <div id="val-pct-twa" class="num text-xs text-slate-400">9.38 % (TWA 기준)</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="val-warning-box" class="hidden p-3 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-200 text-xs leading-relaxed"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Filter Weight Groups Modal -->
+  <div id="filter-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden border border-slate-200">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base">분진 / 필터 종류별 무게 그룹 관리</h3>
+          <p class="text-xs text-slate-400 mt-0.5">생성되는 모든 W₁, B₁은 지정된 최소~최대 무게(g) 범위를 100% 엄수합니다.</p>
+        </div>
+        <button onclick="closeFilterModal()" class="text-slate-400 hover:text-white transition text-lg">✕</button>
+      </div>
+      <div class="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100 text-slate-600 border-b border-slate-200">
+                <th class="p-2.5 font-semibold w-28">그룹 코드</th>
+                <th class="p-2.5 font-semibold min-w-[180px]">설명 / 심볼 키워드</th>
+                <th class="p-2.5 font-semibold w-32 text-right">최소 무게 (g)</th>
+                <th class="p-2.5 font-semibold w-32 text-right">최대 무게 (g)</th>
+                <th class="p-2.5 font-semibold w-14 text-center">삭제</th>
+              </tr>
+            </thead>
+            <tbody id="filter-groups-tbody" class="divide-y divide-slate-200 bg-white"></tbody>
+          </table>
+        </div>
+        <button onclick="addFilterGroup()" class="px-3.5 py-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold border border-indigo-200 transition">
+          + 새 필터 그룹 추가
+        </button>
+      </div>
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button onclick="closeFilterModal()" class="px-5 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition">적용 및 닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Formula & Rules Modal -->
+  <div id="formula-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <h3 class="font-bold text-base">중량분석 수식 및 출력 규격 안내</h3>
+        <button onclick="closeFormulaModal()" class="text-slate-400 hover:text-white transition text-lg">✕</button>
+      </div>
+      <div class="p-6 space-y-4 text-sm text-slate-700 max-h-[75vh] overflow-y-auto">
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <h4 class="font-bold text-slate-900">1. 핵심 농도 산출 수식</h4>
+          <p class="num text-xs sm:text-sm bg-white p-2.5 rounded border border-slate-200">
+            C (mg/m³) = ((W₂ - W₁) - (B₂ - B₁)) × 10⁶ / (Q × T)
+          </p>
+          <p class="text-xs text-slate-600">• 전회 초과율(%) = (전회치 / OEL) × 100 &nbsp;|&nbsp; 8시간 TWA = C × (T / 480)</p>
+        </div>
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs text-slate-600">
+          <h4 class="font-bold text-slate-900 text-sm">2. 기본 필터 무게 프리셋</h4>
+          <p>• <strong>M (MCE / 용접흄 등)</strong>: 0.04011 ~ 0.04899 g</p>
+          <p>• <strong>D (PVC / 기타광물성분진 등)</strong>: 0.08011 ~ 0.08899 g</p>
+          <p>• <strong>DD-PVC (활석 등)</strong>: 0.01321 ~ 0.01699 g</p>
+          <p>• <strong>DD-IOM (곡분분진 등)</strong>: 0.00600 ~ 0.00699 g</p>
+        </div>
+        <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1.5 text-xs text-emerald-900">
+          <h4 class="font-bold text-sm">3. 포인트당 4줄 가로 출력 규격</h4>
+          <p>• 1줄: <strong>전공시료(B₁)</strong> 3개 &nbsp;|&nbsp; 2줄: <strong>후공시료(B₂)</strong> 3개 &nbsp;|&nbsp; 3줄: <strong>포집전(W₁)</strong> 3개 &nbsp;|&nbsp; 4줄: <strong>포집후(W₂)</strong> 3개</p>
+          <p>• 각 평균값 기준 <code>[-0.00001, 0, +0.00001]</code> 교차 편차 적용, ΔW &gt; ΔB 물리법칙 강제 보장.</p>
+          <p>• 프로그램 입력창 호환을 위해 마지막 3번째 값 뒤에도 탭(<code>\t</code>) 구분자를 자동 포함합니다.</p>
+        </div>
+      </div>
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button onclick="closeFormulaModal()" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gemini API Key Settings Modal -->
+  <div id="api-key-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base">Gemini API 키 설정 (외부 배포용)</h3>
+          <p class="text-xs text-slate-400 mt-0.5">GitHub Pages나 로컬 HTML 실행 시 AI 이미지 분석에 사용됩니다.</p>
+        </div>
+        <button onclick="closeApiKeyModal()" class="text-slate-400 hover:text-white transition text-lg">✕</button>
+      </div>
+      <div class="p-6 space-y-4 text-xs text-slate-700">
+        <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 space-y-1 leading-relaxed">
+          <p class="font-bold">🔒 보안 안내</p>
+          <p>입력하신 API 키는 <strong>현재 사용 중인 브라우저(localStorage)에만 저장</strong>되며, GitHub 저장소나 외부 서버로 절대 전송되지 않습니다.</p>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label for="input-api-key" class="font-bold text-slate-800">Gemini API Key</label>
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 font-semibold underline">
+              Google AI Studio에서 무료 발급 ↗
+            </a>
+          </div>
+          <div class="flex gap-2">
+            <input type="password" id="input-api-key" placeholder="AIzaSy... 로 시작하는 API 키 입력"
+                   class="num flex-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+            <button type="button" onclick="toggleApiKeyVisibility()" id="btn-toggle-key-vis"
+                    class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold border border-slate-300 transition shrink-0">
+              보기
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="select-gemini-model" class="block font-bold text-slate-800">이미지 분석 모델</label>
+          <select id="select-gemini-model" class="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+            <option value="gemini-3-flash-preview">gemini-3-flash-preview (권장 · 기본)</option>
+            <option value="gemini-2.5-flash">gemini-2.5-flash (호환용)</option>
+          </select>
+        </div>
+      </div>
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+        <button onclick="clearApiKey()" class="px-3.5 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold border border-rose-200 transition">
+          저장된 키 삭제
+        </button>
+        <div class="flex gap-2">
+          <button onclick="closeApiKeyModal()" class="px-4 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold transition">취소</button>
+          <button onclick="saveApiKey()" class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // State Management
+    // ==========================================
+    let filterGroups = [
+      { code: 'M', name: 'MCE 필터 (용접흄 등 M기호)', min: 0.04011, max: 0.04899 },
+      { code: 'D', name: 'PVC 필터 (기타광물성분진 등 D기호)', min: 0.08011, max: 0.08899 },
+      { code: 'DD-PVC', name: '호흡성 PVC (활석 등)', min: 0.01321, max: 0.01699 },
+      { code: 'DD-IOM', name: 'IOM 시료 (곡분분진 등)', min: 0.00600, max: 0.00699 },
+    ];
+
+    let allParsedRows = [];      // All rows (including alreadyFilled)
+    let generatedResults = [];   // Generated results for target rows
+    let copyState = {};          // { [idx]: { b1, b2, w1, w2, manualDone } }
+    let copyDelimiter = 'tab';   // 'tab' | 'newline'
+    let currentProgressMode = 'shift'; // 'keep' | 'shift' | 'direct'
+    let currentImageBase64 = null;
+    let currentImageMime = 'image/png';
+
+    // ==========================================
+    // Utility Functions
+    // ==========================================
+    function round5(val) {
+      return Math.round(Number(val) * 100000) / 100000;
+    }
+
+    function fmt5(val) {
+      return Number(val).toFixed(5);
+    }
+
+    function randUniform(min, max) {
+      return min + Math.random() * (max - min);
+    }
+
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function generate3Vals(meanVal) {
+      const baseInt = Math.round(meanVal * 100000);
+      const arr = [baseInt - 1, baseInt, baseInt + 1];
+      // Fisher-Yates shuffle
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr.map(v => v / 100000);
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const bg = type === 'error' ? 'bg-rose-600' : (type === 'info' ? 'bg-indigo-600' : 'bg-slate-900');
+      el.className = `${bg} text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl shadow-lg border border-white/10 transition-all duration-300 opacity-0 translate-y-2`;
+      el.textContent = msg;
+      container.appendChild(el);
+      requestAnimationFrame(() => {
+        el.classList.remove('opacity-0', 'translate-y-2');
+      });
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 2600);
+    }
+
+    function copyText(text, successMsg = '복사되었습니다.') {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        ta.style.top = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) {
+          showToast(successMsg);
+        } else {
+          showToast('클립보드 복사에 실패했습니다.', 'error');
+        }
+      } catch (e) {
+        console.error(e);
+        showToast('복사 중 오류가 발생했습니다.', 'error');
+      }
+    }
+
+    // ==========================================
+    // Navigation & Modals
+    // ==========================================
+    function switchTab(tab) {
+      const genSec = document.getElementById('tab-gen');
+      const valSec = document.getElementById('tab-val');
+      const btnGen = document.getElementById('tab-btn-gen');
+      const btnVal = document.getElementById('tab-btn-val');
+
+      if (tab === 'gen') {
+        genSec.classList.remove('hidden');
+        valSec.classList.add('hidden');
+        btnGen.className = 'px-4 py-2.5 text-sm font-semibold rounded-t-lg border-b-2 border-indigo-400 text-indigo-300 bg-slate-800/80 transition';
+        btnVal.className = 'px-4 py-2.5 text-sm font-medium rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/40 transition';
+      } else {
+        valSec.classList.remove('hidden');
+        genSec.classList.add('hidden');
+        btnVal.className = 'px-4 py-2.5 text-sm font-semibold rounded-t-lg border-b-2 border-indigo-400 text-indigo-300 bg-slate-800/80 transition';
+        btnGen.className = 'px-4 py-2.5 text-sm font-medium rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/40 transition';
+      }
+    }
+
+    function updateStepper(activeStep) {
+      for (let s = 1; s <= 3; s++) {
+        const badge = document.getElementById(`step-badge-${s}`);
+        if (!badge) continue;
+        if (s < activeStep) {
+          badge.className = 'w-7 h-7 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center shrink-0';
+          badge.textContent = '✓';
+        } else if (s === activeStep) {
+          badge.className = 'w-7 h-7 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0';
+          badge.textContent = String(s);
+        } else {
+          badge.className = 'w-7 h-7 rounded-full bg-slate-200 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0';
+          badge.textContent = String(s);
+        }
+      }
+    }
+
+    function openFilterModal() {
+      renderFilterGroups();
+      document.getElementById('filter-modal').classList.remove('hidden');
+    }
+
+    function closeFilterModal() {
+      document.getElementById('filter-modal').classList.add('hidden');
+      renderStep2Table();
+      updateStats();
+    }
+
+    function openFormulaModal() {
+      document.getElementById('formula-modal').classList.remove('hidden');
+    }
+
+    function closeFormulaModal() {
+      document.getElementById('formula-modal').classList.add('hidden');
+    }
+
+    // ==========================================
+    // API Key Management (localStorage)
+    // ==========================================
+    const API_KEY_STORAGE = 'gravimetric_gemini_api_key';
+    const MODEL_STORAGE = 'gravimetric_gemini_model';
+
+    function getSavedApiKey() {
+      try {
+        return (localStorage.getItem(API_KEY_STORAGE) || '').trim();
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function getSavedModel() {
+      try {
+        return localStorage.getItem(MODEL_STORAGE) || 'gemini-3-flash-preview';
+      } catch (e) {
+        return 'gemini-3-flash-preview';
+      }
+    }
+
+    function updateApiKeyBadge() {
+      const key = getSavedApiKey();
+      const dot = document.getElementById('api-key-dot');
+      const label = document.getElementById('api-key-btn-label');
+      if (!dot || !label) return;
+      if (key) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        label.textContent = 'API 키 저장됨';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        label.textContent = 'API 키 설정';
+      }
+    }
+
+    function openApiKeyModal() {
+      const input = document.getElementById('input-api-key');
+      const select = document.getElementById('select-gemini-model');
+      input.type = 'password';
+      document.getElementById('btn-toggle-key-vis').textContent = '보기';
+      input.value = getSavedApiKey();
+      select.value = getSavedModel();
+      document.getElementById('api-key-modal').classList.remove('hidden');
+    }
+
+    function closeApiKeyModal() {
+      document.getElementById('api-key-modal').classList.add('hidden');
+    }
+
+    function toggleApiKeyVisibility() {
+      const input = document.getElementById('input-api-key');
+      const btn = document.getElementById('btn-toggle-key-vis');
+      if (input.type === 'password') {
+        input.type = 'text';
+        btn.textContent = '숨기기';
+      } else {
+        input.type = 'password';
+        btn.textContent = '보기';
+      }
+    }
+
+    function saveApiKey() {
+      const key = document.getElementById('input-api-key').value.trim();
+      const model = document.getElementById('select-gemini-model').value;
+      try {
+        if (key) {
+          localStorage.setItem(API_KEY_STORAGE, key);
+        } else {
+          localStorage.removeItem(API_KEY_STORAGE);
+        }
+        localStorage.setItem(MODEL_STORAGE, model);
+        updateApiKeyBadge();
+        closeApiKeyModal();
+        showToast(key ? 'API 키가 브라우저에 안전하게 저장되었습니다.' : '모델 설정이 저장되었습니다.');
+      } catch (e) {
+        showToast('브라우저 저장소(localStorage) 접근에 실패했습니다.', 'error');
+      }
+    }
+
+    function clearApiKey() {
+      try {
+        localStorage.removeItem(API_KEY_STORAGE);
+      } catch (e) {}
+      document.getElementById('input-api-key').value = '';
+      updateApiKeyBadge();
+      showToast('저장된 API 키가 삭제되었습니다.');
+    }
+
+    // ==========================================
+    // Filter Weight Groups Management
+    // ==========================================
+    function detectFilterGroup(sampleId, blankId, hazard) {
+      const codeStr = `${sampleId || ''} ${blankId || ''}`.toUpperCase();
+      const hazStr = (hazard || '').trim();
+
+      if (codeStr.includes('DD')) {
+        if (hazStr.includes('곡분') || hazStr.includes('IOM')) return 'DD-IOM';
+        return 'DD-PVC';
+      }
+      if (/[0-9]M[0-9]/i.test(codeStr) || codeStr.includes('M')) {
+        return 'M';
+      }
+      if (/[0-9]D[0-9]/i.test(codeStr) || codeStr.includes('D')) {
+        return 'D';
+      }
+      if (hazStr.includes('용접')) return 'M';
+      if (hazStr.includes('곡분')) return 'DD-IOM';
+      if (hazStr.includes('활석')) return 'DD-PVC';
+      return 'D';
+    }
+
+    function getFilterGroupObj(code) {
+      return filterGroups.find(g => g.code === code) || filterGroups[0];
+    }
+
+    function getRandomWeightForGroup(code) {
+      const grp = getFilterGroupObj(code);
+      // Ensure ±0.00001 stays strictly inside [min, max]
+      const minInt = Math.ceil(grp.min * 100000) + 1;
+      const maxInt = Math.floor(grp.max * 100000) - 1;
+      if (minInt >= maxInt) {
+        return round5((grp.min + grp.max) / 2);
+      }
+      return randInt(minInt, maxInt) / 100000;
+    }
+
+    function renderFilterGroups() {
+      const tbody = document.getElementById('filter-groups-tbody');
+      tbody.innerHTML = filterGroups.map((g, idx) => `
+        <tr>
+          <td class="p-2">
+            <input type="text" value="${g.code}" onchange="updateFilterGroup(${idx}, 'code', this.value)"
+                   class="num w-full px-2 py-1 border border-slate-300 rounded font-bold text-indigo-700">
+          </td>
+          <td class="p-2">
+            <input type="text" value="${g.name}" onchange="updateFilterGroup(${idx}, 'name', this.value)"
+                   class="w-full px-2 py-1 border border-slate-300 rounded">
+          </td>
+          <td class="p-2">
+            <input type="number" step="0.00001" value="${fmt5(g.min)}" onchange="updateFilterGroup(${idx}, 'min', this.value)"
+                   class="num w-full px-2 py-1 border border-slate-300 rounded text-right">
+          </td>
+          <td class="p-2">
+            <input type="number" step="0.00001" value="${fmt5(g.max)}" onchange="updateFilterGroup(${idx}, 'max', this.value)"
+                   class="num w-full px-2 py-1 border border-slate-300 rounded text-right">
+          </td>
+          <td class="p-2 text-center">
+            <button onclick="deleteFilterGroup(${idx})" class="text-rose-500 hover:text-rose-700 font-bold px-2 py-1">✕</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function updateFilterGroup(idx, key, val) {
+      if (key === 'min' || key === 'max') {
+        filterGroups[idx][key] = parseFloat(val) || 0.01;
+      } else {
+        filterGroups[idx][key] = val.trim();
+      }
+    }
+
+    function addFilterGroup() {
+      filterGroups.push({
+        code: `CUSTOM-${filterGroups.length + 1}`,
+        name: '사용자 정의 필터',
+        min: 0.02000,
+        max: 0.02999
+      });
+      renderFilterGroups();
+    }
+
+    function deleteFilterGroup(idx) {
+      if (filterGroups.length <= 1) {
+        showToast('최소 1개의 필터 그룹은 유지해야 합니다.', 'error');
+        return;
+      }
+      filterGroups.splice(idx, 1);
+      renderFilterGroups();
+    }
+
+    // ==========================================
+    // STEP 1: Image Upload, Paste & AI Analysis
+    // ==========================================
+    function setupImageEvents() {
+      const dz = document.getElementById('dropzone');
+      ['dragenter', 'dragover'].forEach(evt => {
+        dz.addEventListener(evt, e => {
+          e.preventDefault();
+          dz.classList.add('dropzone-active');
+        });
+      });
+      ['dragleave', 'drop'].forEach(evt => {
+        dz.addEventListener(evt, e => {
+          e.preventDefault();
+          dz.classList.remove('dropzone-active');
+        });
+      });
+      dz.addEventListener('drop', e => {
+        const file = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file && file.type.startsWith('image/')) loadImageFile(file);
+      });
+
+      // Global Ctrl+V paste support
+      window.addEventListener('paste', e => {
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        for (const item of items) {
+          if (item.type.startsWith('image/')) {
+            const file = item.getAsFile();
+            if (file) {
+              loadImageFile(file);
+              showToast('클립보드 이미지가 첨부되었습니다. [AI 이미지 자동 분석 실행]을 눌러주세요.', 'info');
+            }
+            break;
+          }
+        }
+      });
+    }
+
+    function handleFileSelect(e) {
+      const file = e.target.files && e.target.files[0];
+      if (file) loadImageFile(file);
+    }
+
+    function loadImageFile(file) {
+      currentImageMime = file.type || 'image/png';
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const dataUrl = ev.target.result;
+        currentImageBase64 = dataUrl.split(',')[1];
+        document.getElementById('image-preview').src = dataUrl;
+        document.getElementById('image-info-text').textContent = `${file.name || '붙여넣은 캡처 이미지'} (${Math.round(file.size / 1024)} KB)`;
+        document.getElementById('dropzone-placeholder').classList.add('hidden');
+        document.getElementById('image-preview-wrap').classList.remove('hidden');
+        document.getElementById('btn-ai-analyze').disabled = false;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearImage() {
+      currentImageBase64 = null;
+      document.getElementById('image-file-input').value = '';
+      document.getElementById('image-preview').src = '';
+      document.getElementById('dropzone-placeholder').classList.remove('hidden');
+      document.getElementById('image-preview-wrap').classList.add('hidden');
+      document.getElementById('btn-ai-analyze').disabled = true;
+    }
+
+    async function analyzeImageWithAI() {
+      if (!currentImageBase64) {
+        showToast('먼저 캡처 이미지를 업로드하거나 붙여넣어 주세요.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btn-ai-analyze');
+      const btnText = document.getElementById('btn-ai-text');
+      btn.disabled = true;
+      btnText.textContent = 'AI가 대장을 분석 중입니다...';
+
+      const apiKey = getSavedApiKey() || "";
+      const modelName = getSavedModel();
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+
+      const promptText = `다음은 작업환경측정 중량분석 프로그램 화면 캡처입니다.
+표의 모든 행을 JSON 형식으로 추출해 주세요.
+규칙:
+1. 유해인자나 공시료번호가 위 행과 병합되어 비어 있으면 바로 위 행의 값을 상속하세요.
+2. 포집전무게와 포집후무게가 모두 이미 숫자로 채워져 있으면 alreadyFilled: true, 둘 중 하나라도 비어 있으면 alreadyFilled: false로 표시하세요.
+3. 측정일(date)과 사업장명(workplace)이 보이면 함께 추출하고, 없으면 빈 문자열로 두세요.
+4. 반드시 아래 JSON 스키마만 순수 JSON으로 반환하세요:
+{
+  "date": "YYYY-MM-DD 또는 빈문자열",
+  "workplace": "사업장명 또는 빈문자열",
+  "rows": [
+    {
+      "sampleId": "시료번호",
+      "worker": "근로자명",
+      "hazard": "유해인자",
+      "blankId": "공시료번호",
+      "time": 365,
+      "flow": 2.032,
+      "oel": 5,
+      "prevTwa": 0.28935,
+      "fixedW1": null,
+      "alreadyFilled": false
+    }
+  ]
+}`;
+
+      const payload = {
+        contents: [{
+          role: 'user',
+          parts: [
+            { text: promptText },
+            { inlineData: { mimeType: currentImageMime, data: currentImageBase64 } }
+          ]
+        }],
+        generationConfig: { responseMimeType: "application/json" }
+      };
+
+      async function fetchWithBackoff(url, body, retries = 3) {
+        let delay = 1000;
+        for (let attempt = 0; attempt <= retries; attempt++) {
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          });
+          if (response.ok) return response;
+          if ((response.status === 429 || response.status >= 500) && attempt < retries) {
+            await new Promise(r => setTimeout(r, delay));
+            delay *= 2;
+            continue;
+          }
+          return response;
+        }
+      }
+
+      try {
+        const res = await fetchWithBackoff(apiUrl, payload);
+
+        if (!res.ok) {
+          if ((res.status === 400 || res.status === 401 || res.status === 403) && !apiKey) {
+            openApiKeyModal();
+            throw new Error('AUTH_REQUIRED');
+          }
+          throw new Error(`API 응답 오류 (${res.status})`);
+        }
+
+        const json = await res.json();
+        const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const parsed = JSON.parse(rawText);
+
+        if (parsed.date) document.getElementById('meta-date').value = parsed.date;
+        if (parsed.workplace) document.getElementById('meta-workplace').value = parsed.workplace;
+
+        const rows = Array.isArray(parsed.rows) ? parsed.rows : [];
+        allParsedRows = rows.map(r => ({
+          sampleId: String(r.sampleId || '').trim(),
+          worker: String(r.worker || '').trim(),
+          hazard: String(r.hazard || '').trim(),
+          blankId: String(r.blankId || '').trim(),
+          filterGroup: detectFilterGroup(r.sampleId, r.blankId, r.hazard),
+          time: Number(r.time) || 360,
+          flow: Number(r.flow) || 2.0,
+          oel: Number(r.oel) || 5,
+          prevTwa: (r.prevTwa !== null && r.prevTwa !== undefined && r.prevTwa !== '' && !isNaN(Number(r.prevTwa))) ? Number(r.prevTwa) : null,
+          fixedW1: (r.fixedW1 !== null && r.fixedW1 !== undefined && !isNaN(Number(r.fixedW1))) ? Number(r.fixedW1) : null,
+          alreadyFilled: Boolean(r.alreadyFilled)
+        }));
+
+        updateStats();
+        renderStep2Table();
+        updateStepper(2);
+        document.getElementById('step2-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        showToast(`AI 분석 완료! 총 ${allParsedRows.length}행 중 입력 대상 ${allParsedRows.filter(r => !r.alreadyFilled).length}건 추출`);
+      } catch (err) {
+        if (err.message === 'AUTH_REQUIRED') {
+          showToast('외부 환경에서는 상단 [API 키 설정]에 Gemini API 키를 입력해 주세요.', 'error');
+        } else {
+          console.error(err);
+          showToast('AI 분석 API 호출에 실패했습니다. API 키 확인 또는 TSV 직접 입력을 이용해 주세요.', 'error');
+        }
+      } finally {
+        btn.disabled = false;
+        btnText.textContent = 'AI 이미지 자동 분석 실행';
+      }
+    }
+
+    // ==========================================
+    // TSV Direct Input & Sample Data
+    // ==========================================
+    function toggleTsvPanel() {
+      document.getElementById('tsv-paste-panel').classList.toggle('hidden');
+    }
+
+    function parseTsvInput() {
+      const raw = document.getElementById('tsv-input-area').value.trim();
+      if (!raw) {
+        showToast('붙여넣은 텍스트가 없습니다.', 'error');
+        return;
+      }
+      const lines = raw.split(/\r?\n/).filter(l => l.trim());
+      const rows = [];
+      let lastHazard = '';
+      let lastBlank = '';
+
+      for (const line of lines) {
+        const cols = line.split('\t').map(c => c.trim());
+        if (cols.length < 4) continue;
+        const sampleId = cols[0] || '';
+        const worker = cols[1] || '';
+        const hazard = cols[2] || lastHazard;
+        const blankId = cols[3] || lastBlank;
+        const time = parseFloat(cols[4]) || 360;
+        const flow = parseFloat(cols[5]) || 2.04;
+        const oel = parseFloat(cols[6]) || 5;
+        const prevTwa = (cols[7] && !isNaN(parseFloat(cols[7]))) ? parseFloat(cols[7]) : null;
+
+        if (hazard) lastHazard = hazard;
+        if (blankId) lastBlank = blankId;
+
+        rows.push({
+          sampleId, worker, hazard, blankId,
+          filterGroup: detectFilterGroup(sampleId, blankId, hazard),
+          time, flow, oel, prevTwa, fixedW1: null, alreadyFilled: false
+        });
+      }
+
+      if (rows.length === 0) {
+        showToast('유효한 TSV 행을 찾지 못했습니다. 탭 구분 형식을 확인해 주세요.', 'error');
+        return;
+      }
+
+      allParsedRows = rows;
+      updateStats();
+      renderStep2Table();
+      updateStepper(2);
+      showToast(`${rows.length}개 시료가 파싱되었습니다.`);
+    }
+
+    function loadSampleData() {
+      document.getElementById('meta-date').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('meta-workplace').value = '(주)샘플정밀';
+      allParsedRows = [
+        { sampleId: '14M111', worker: '고승범', hazard: '용접흄및분진', blankId: '14M110', filterGroup: 'M', time: 360, flow: 2.043, oel: 5, prevTwa: 0.62544, fixedW1: null, alreadyFilled: true },
+        { sampleId: '14D801', worker: '박관희', hazard: '규산염(포틀랜드시멘트)', blankId: '14D800', filterGroup: 'D', time: 365, flow: 2.032, oel: 8, prevTwa: 0.48210, fixedW1: null, alreadyFilled: false },
+        { sampleId: '14D802', worker: '안재길', hazard: '규산염(포틀랜드시멘트)', blankId: '14D800', filterGroup: 'D', time: 365, flow: 2.043, oel: 8, prevTwa: 0.52140, fixedW1: null, alreadyFilled: false },
+        { sampleId: '14M403', worker: '다유', hazard: '기타광물성분진', blankId: '14M400', filterGroup: 'M', time: 365, flow: 2.046, oel: 10, prevTwa: 0.34120, fixedW1: null, alreadyFilled: false },
+        { sampleId: '14M404', worker: '무탄도', hazard: '기타광물성분진', blankId: '14M400', filterGroup: 'M', time: 365, flow: 2.033, oel: 10, prevTwa: null, fixedW1: null, alreadyFilled: false },
+        { sampleId: '14DD801', worker: '이예슬', hazard: '곡분분진', blankId: '14DD800', filterGroup: 'DD-IOM', time: 365, flow: 2.033, oel: 0.5, prevTwa: 0.02695, fixedW1: null, alreadyFilled: false },
+        { sampleId: '14DD802', worker: '박성민', hazard: '활석(석면불포함)', blankId: '14DD810', filterGroup: 'DD-PVC', time: 365, flow: 2.061, oel: 2, prevTwa: 0.08420, fixedW1: null, alreadyFilled: false },
+      ];
+      updateStats();
+      renderStep2Table();
+      updateStepper(2);
+      showToast('예시 데이터 7건(입력 대상 6건, 기입력 제외 1건)을 불러왔습니다.');
+    }
+
+    function updateStats() {
+      const total = allParsedRows.length;
+      const targets = allParsedRows.filter(r => !r.alreadyFilled);
+      const filled = total - targets.length;
+
+      document.getElementById('stat-total').textContent = total;
+      document.getElementById('stat-target').textContent = targets.length;
+      document.getElementById('stat-filled').textContent = filled;
+
+      const counts = {};
+      targets.forEach(r => {
+        counts[r.filterGroup] = (counts[r.filterGroup] || 0) + 1;
+      });
+      const grpEl = document.getElementById('stat-groups');
+      const keys = Object.keys(counts);
+      if (keys.length === 0) {
+        grpEl.innerHTML = '<span class="text-slate-400">입력 대상 시료가 없습니다.</span>';
+      } else {
+        grpEl.innerHTML = keys.map(k => {
+          const gObj = getFilterGroupObj(k);
+          return `<span class="px-2 py-0.5 rounded-md bg-white border border-slate-200 font-semibold text-slate-700">${k}: <strong class="num text-indigo-600">${counts[k]}건</strong> <span class="num text-[10px] text-slate-400">(${fmt5(gObj.min)}~${fmt5(gObj.max)})</span></span>`;
+        }).join('');
+      }
+    }
+
+    // ==========================================
+    // STEP 2: Mode Selection & Preview Table
+    // ==========================================
+    function toggleBlankRangeInputs() {
+      const zeroBlank = document.getElementById('opt-zero-blank').checked;
+      const wrap = document.getElementById('ctrl-blank-range-wrap');
+      if (zeroBlank) {
+        wrap.classList.add('opacity-40', 'pointer-events-none');
+      } else {
+        wrap.classList.remove('opacity-40', 'pointer-events-none');
+      }
+    }
+
+    function applyBlankPreset(minVal, maxVal) {
+      const zeroChk = document.getElementById('opt-zero-blank');
+      if (minVal === 0 && maxVal === 0) {
+        zeroChk.checked = true;
+      } else {
+        zeroChk.checked = false;
+      }
+      document.getElementById('opt-blank-min').value = fmt5(minVal);
+      document.getElementById('opt-blank-max').value = fmt5(maxVal);
+      toggleBlankRangeInputs();
+    }
+
+    function setProgressMode(mode) {
+      currentProgressMode = mode;
+      ['keep', 'shift', 'direct'].forEach(m => {
+        const card = document.getElementById(`mode-card-${m}`);
+        if (m === mode) card.classList.add('mode-card-active');
+        else card.classList.remove('mode-card-active');
+      });
+
+      const shiftWrap = document.getElementById('ctrl-shift-wrap');
+      const lblMin = document.getElementById('lbl-direct-min');
+      const lblMax = document.getElementById('lbl-direct-max');
+
+      if (mode === 'shift') {
+        shiftWrap.classList.remove('opacity-40', 'pointer-events-none');
+        lblMin.textContent = '전회치 없음 최소 (%)';
+        lblMax.textContent = '전회치 없음 최대 (%)';
+      } else if (mode === 'keep') {
+        shiftWrap.classList.add('opacity-40', 'pointer-events-none');
+        lblMin.textContent = '전회치 없음 최소 (%)';
+        lblMax.textContent = '전회치 없음 최대 (%)';
+      } else {
+        shiftWrap.classList.add('opacity-40', 'pointer-events-none');
+        lblMin.textContent = '전체 일괄 최소 (%)';
+        lblMax.textContent = '전체 일괄 최대 (%)';
+      }
+
+      renderStep2Table();
+    }
+
+    function getExpectedPctRangeText(row) {
+      const sMin = parseFloat(document.getElementById('opt-shift-min').value) || 0;
+      const sMax = parseFloat(document.getElementById('opt-shift-max').value) || 0;
+      const sDir = document.getElementById('opt-shift-dir').value;
+      const dMin = parseFloat(document.getElementById('opt-direct-min').value) || 1.0;
+      const dMax = parseFloat(document.getElementById('opt-direct-max').value) || 6.0;
+
+      const prevPct = (row.prevTwa !== null && row.oel > 0) ? (row.prevTwa / row.oel) * 100 : null;
+
+      if (currentProgressMode === 'direct' || prevPct === null) {
+        return `${dMin.toFixed(1)} ~ ${dMax.toFixed(1)}%`;
+      }
+      if (currentProgressMode === 'keep') {
+        const capped = Math.max(0.5, Math.min(49.9, prevPct));
+        return `${capped.toFixed(2)}% 유지`;
+      }
+      // shift mode
+      let lo, hi;
+      if (sDir === 'up') {
+        lo = prevPct + sMin;
+        hi = prevPct + sMax;
+      } else if (sDir === 'down') {
+        lo = prevPct - sMax;
+        hi = prevPct - sMin;
+      } else {
+        lo = prevPct - sMax;
+        hi = prevPct + sMax;
+      }
+      lo = Math.max(0.5, Math.min(49.9, lo));
+      hi = Math.max(0.5, Math.min(49.9, hi));
+      return `${Math.min(lo, hi).toFixed(1)} ~ ${Math.max(lo, hi).toFixed(1)}%`;
+    }
+
+    function renderStep2Table() {
+      const showFilled = document.getElementById('opt-show-filled').checked;
+      const tbody = document.getElementById('step2-tbody');
+      const visibleEntries = allParsedRows
+        .map((row, origIdx) => ({ row, origIdx }))
+        .filter(item => showFilled || !item.row.alreadyFilled);
+
+      if (visibleEntries.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="12" class="p-8 text-center text-slate-400">표시할 시료가 없습니다. 1단계에서 캡처 분석, TSV 입력 또는 예시 데이터를 불러와 주세요.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = visibleEntries.map(({ row, origIdx }) => {
+        const prevPct = (row.prevTwa !== null && row.oel > 0) ? (row.prevTwa / row.oel) * 100 : null;
+        const barWidth = prevPct !== null ? Math.min(100, (prevPct / 50) * 100) : 0;
+        const barColor = prevPct !== null && prevPct >= 30 ? 'bg-amber-500' : 'bg-indigo-500';
+        const expectedStr = row.alreadyFilled ? '기입력 제외' : getExpectedPctRangeText(row);
+
+        const groupOptions = filterGroups.map(g =>
+          `<option value="${g.code}" ${g.code === row.filterGroup ? 'selected' : ''}>${g.code}</option>`
+        ).join('');
+
+        return `
+          <tr class="${row.alreadyFilled ? 'bg-slate-50 opacity-55' : 'hover:bg-indigo-50/30'}">
+            <td class="p-1.5">
+              <input type="text" value="${row.sampleId}" onchange="updateRow(${origIdx}, 'sampleId', this.value)"
+                     class="num w-full px-2 py-1 border border-slate-200 rounded font-semibold text-slate-800">
+            </td>
+            <td class="p-1.5">
+              <input type="text" value="${row.worker}" onchange="updateRow(${origIdx}, 'worker', this.value)"
+                     class="w-full px-2 py-1 border border-slate-200 rounded">
+            </td>
+            <td class="p-1.5">
+              <input type="text" value="${row.hazard}" onchange="updateRow(${origIdx}, 'hazard', this.value)"
+                     class="w-full px-2 py-1 border border-slate-200 rounded">
+            </td>
+            <td class="p-1.5">
+              <input type="text" value="${row.blankId}" onchange="updateRow(${origIdx}, 'blankId', this.value)"
+                     class="num w-full px-2 py-1 border border-slate-200 rounded text-indigo-700 font-semibold">
+            </td>
+            <td class="p-1.5">
+              <select onchange="updateRow(${origIdx}, 'filterGroup', this.value)"
+                      class="w-full px-1.5 py-1 border border-slate-200 rounded bg-white font-semibold text-xs">
+                ${groupOptions}
+              </select>
+            </td>
+            <td class="p-1.5">
+              <input type="number" value="${row.time}" onchange="updateRow(${origIdx}, 'time', this.value)"
+                     class="num w-full px-1.5 py-1 border border-slate-200 rounded text-right">
+            </td>
+            <td class="p-1.5">
+              <input type="number" step="0.001" value="${row.flow}" onchange="updateRow(${origIdx}, 'flow', this.value)"
+                     class="num w-full px-1.5 py-1 border border-slate-200 rounded text-right">
+            </td>
+            <td class="p-1.5">
+              <input type="number" step="0.1" value="${row.oel}" onchange="updateRow(${origIdx}, 'oel', this.value)"
+                     class="num w-full px-1.5 py-1 border border-slate-200 rounded text-right font-semibold">
+            </td>
+            <td class="p-1.5">
+              <input type="number" step="0.00001" value="${row.prevTwa !== null ? row.prevTwa : ''}" placeholder="없음"
+                     onchange="updateRow(${origIdx}, 'prevTwa', this.value)"
+                     class="num w-full px-1.5 py-1 border border-slate-200 rounded text-right">
+            </td>
+            <td class="p-1.5">
+              ${prevPct !== null ? `
+                <div class="space-y-1">
+                  <div class="flex justify-between text-[11px]">
+                    <span class="num font-bold text-slate-700">${prevPct.toFixed(2)}%</span>
+                  </div>
+                  <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                    <div class="${barColor} h-full rounded-full" style="width:${barWidth}%"></div>
+                  </div>
+                </div>
+              ` : '<span class="text-[11px] text-slate-400">전회치 없음</span>'}
+            </td>
+            <td class="p-1.5 text-right">
+              <span class="num text-[11px] font-bold ${row.alreadyFilled ? 'text-slate-400' : 'text-indigo-700'}">${expectedStr}</span>
+            </td>
+            <td class="p-1.5 text-center">
+              <button onclick="deleteRow(${origIdx})" class="text-rose-500 hover:text-rose-700 font-bold px-1.5 py-0.5">✕</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updateRow(idx, key, val) {
+      if (!allParsedRows[idx]) return;
+      if (key === 'time' || key === 'flow' || key === 'oel') {
+        allParsedRows[idx][key] = parseFloat(val) || 0;
+      } else if (key === 'prevTwa') {
+        allParsedRows[idx][key] = val === '' ? null : parseFloat(val);
+      } else {
+        allParsedRows[idx][key] = val.trim();
+      }
+      updateStats();
+      renderStep2Table();
+    }
+
+    function addEmptyRow() {
+      const last = allParsedRows[allParsedRows.length - 1];
+      allParsedRows.push({
+        sampleId: '',
+        worker: '',
+        hazard: last ? last.hazard : '용접흄및분진',
+        blankId: last ? last.blankId : '14M800',
+        filterGroup: last ? last.filterGroup : 'M',
+        time: 365,
+        flow: 2.040,
+        oel: last ? last.oel : 5,
+        prevTwa: null,
+        fixedW1: null,
+        alreadyFilled: false
+      });
+      updateStats();
+      renderStep2Table();
+    }
+
+    function deleteRow(idx) {
+      allParsedRows.splice(idx, 1);
+      updateStats();
+      renderStep2Table();
+    }
+
+    // ==========================================
+    // Core Gravimetric Inverse Generation Algorithm
+    // ==========================================
+    function generateAll() {
+      const targets = allParsedRows.filter(r => !r.alreadyFilled);
+      if (targets.length === 0) {
+        showToast('생성할 입력 대상 시료가 없습니다.', 'error');
+        return;
+      }
+
+      const zeroBlank = document.getElementById('opt-zero-blank').checked;
+      const bMin = parseFloat(document.getElementById('opt-blank-min').value) || 0;
+      const bMax = parseFloat(document.getElementById('opt-blank-max').value) || 0;
+      const groupSync = document.getElementById('opt-group-sync').checked;
+      const sMin = parseFloat(document.getElementById('opt-shift-min').value) || 0;
+      const sMax = parseFloat(document.getElementById('opt-shift-max').value) || 0;
+      const sDir = document.getElementById('opt-shift-dir').value;
+      const dMin = parseFloat(document.getElementById('opt-direct-min').value) || 1.0;
+      const dMax = parseFloat(document.getElementById('opt-direct-max').value) || 6.0;
+
+      // 1. Prepare Blank Groups (same blankId shares exact same B1/B2 & shift direction)
+      const blankGroups = {};
+      targets.forEach(row => {
+        const key = `${row.blankId || row.sampleId}__${row.filterGroup}`;
+        if (!blankGroups[key]) {
+          const b1Mean = getRandomWeightForGroup(row.filterGroup);
+          let bDiff = 0;
+          if (!zeroBlank) {
+            const bMinInt = Math.round(bMin * 100000);
+            const bMaxInt = Math.round(bMax * 100000);
+            const lo = Math.min(bMinInt, bMaxInt);
+            const hi = Math.max(bMinInt, bMaxInt);
+            bDiff = randInt(lo, hi) / 100000;
+          }
+          const b2Mean = round5(b1Mean + bDiff);
+
+          let dirSign = 1;
+          if (sDir === 'down') dirSign = -1;
+          else if (sDir === 'both') dirSign = Math.random() < 0.5 ? -1 : 1;
+
+          const groupShift = randUniform(Math.min(sMin, sMax), Math.max(sMin, sMax)) * dirSign;
+
+          blankGroups[key] = {
+            b1Mean,
+            b2Mean,
+            bDiff,
+            b1Vals: generate3Vals(b1Mean),
+            b2Vals: generate3Vals(b2Mean),
+            groupShift
+          };
+        }
+      });
+
+      // 2. Inverse-calculate each target sample
+      const seenBlankKeys = new Set();
+      generatedResults = targets.map(row => {
+        const key = `${row.blankId || row.sampleId}__${row.filterGroup}`;
+        const grp = blankGroups[key];
+        const isFirstInBlankGroup = !seenBlankKeys.has(key);
+        seenBlankKeys.add(key);
+
+        // Independent W1 strictly within filterGroup range (or fixedW1 if provided)
+        const w1Mean = (row.fixedW1 && row.fixedW1 > 0) ? round5(row.fixedW1) : getRandomWeightForGroup(row.filterGroup);
+        const w1Vals = generate3Vals(w1Mean);
+
+        const prevPct = (row.prevTwa !== null && row.oel > 0) ? (row.prevTwa / row.oel) * 100 : null;
+        let targetPct;
+
+        if (currentProgressMode === 'direct' || prevPct === null) {
+          targetPct = randUniform(Math.min(dMin, dMax), Math.max(dMin, dMax));
+        } else if (currentProgressMode === 'keep') {
+          targetPct = prevPct;
+        } else {
+          // shift mode
+          let shiftVal = grp.groupShift;
+          if (!groupSync) {
+            let dirSign = 1;
+            if (sDir === 'down') dirSign = -1;
+            else if (sDir === 'both') dirSign = Math.random() < 0.5 ? -1 : 1;
+            shiftVal = randUniform(Math.min(sMin, sMax), Math.max(sMin, sMax)) * dirSign;
+          }
+          targetPct = prevPct + shiftVal;
+        }
+
+        // Strict safety cap: 0.5% ~ 49.9% (never exceed 50% of OEL)
+        targetPct = Math.max(0.5, Math.min(49.9, targetPct));
+
+        const targetC = (targetPct / 100) * (row.oel || 5);
+        const V = (row.flow || 2.0) * (row.time || 360);
+        const netMass = (targetC * V) / 1e6;
+
+        let targetWDiff = round5(netMass + grp.bDiff);
+        // Physics law hard-lock: ΔW must strictly exceed ΔB
+        if (targetWDiff <= grp.bDiff) {
+          targetWDiff = round5(grp.bDiff + 0.00001);
+        }
+
+        const w2Mean = round5(w1Mean + targetWDiff);
+        const w2Vals = generate3Vals(w2Mean);
+
+        const actualDW = round5(w2Mean - w1Mean);
+        const actualDB = round5(grp.b2Mean - grp.b1Mean);
+        const actualNet = round5(actualDW - actualDB);
+        const actualC = V > 0 ? (actualNet * 1e6) / V : 0;
+        const actualTWA = actualC * ((row.time || 360) / 480);
+        const actualPct = row.oel > 0 ? (actualC / row.oel) * 100 : 0;
+        const diffPct = prevPct !== null ? (actualPct - prevPct) : null;
+        const isPass = actualDW > actualDB && actualPct < 50;
+
+        return {
+          ...row,
+          isFirstInBlankGroup,
+          prevPct,
+          w1Mean, w2Mean,
+          b1Mean: grp.b1Mean, b2Mean: grp.b2Mean,
+          w1Vals, w2Vals,
+          b1Vals: grp.b1Vals, b2Vals: grp.b2Vals,
+          dW: actualDW, dB: actualDB,
+          c: actualC, twa: actualTWA, pct: actualPct, diffPct,
+          isPass
+        };
+      });
+
+      // Reset copy progress state for new generation
+      copyState = {};
+      generatedResults.forEach((_, idx) => {
+        copyState[idx] = { b1: false, b2: false, w1: false, w2: false, manualDone: null };
+      });
+
+      renderPointCards();
+      updateProgressBar();
+      renderSummaryTable();
+      renderPure4LineText();
+      document.getElementById('step3-section').classList.remove('hidden');
+      updateStepper(3);
+      document.getElementById('step3-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      showToast(`${generatedResults.length}개 포인트의 중량 데이터가 생성되었습니다!`);
+    }
+
+    // ==========================================
+    // Step 3: Point Cards, Individual Copy & Progress Tracking
+    // ==========================================
+    function isDedupBlankEnabled() {
+      const el = document.getElementById('opt-dedup-blank');
+      return el ? el.checked : true;
+    }
+
+    function onDedupBlankChange() {
+      renderPointCards();
+      updateProgressBar();
+      renderPure4LineText();
+    }
+
+    function isPointCompleted(idx) {
+      const st = copyState[idx];
+      const r = generatedResults[idx];
+      if (!st || !r) return false;
+      if (st.manualDone !== null) return st.manualDone;
+      const omitBlank = isDedupBlankEnabled() && !r.isFirstInBlankGroup;
+      if (omitBlank) {
+        return st.w1 && st.w2;
+      }
+      return st.b1 && st.b2 && st.w1 && st.w2;
+    }
+
+    function setCopyDelimiter(mode) {
+      copyDelimiter = mode;
+      const btnTab = document.getElementById('delim-btn-tab');
+      const btnNl = document.getElementById('delim-btn-newline');
+      if (mode === 'tab') {
+        btnTab.className = 'px-3 py-1.5 rounded-md font-bold bg-indigo-600 text-white transition';
+        btnNl.className = 'px-3 py-1.5 rounded-md font-semibold text-slate-600 hover:bg-slate-100 transition';
+        showToast('복사 형식: 탭(Tab) 가로 1줄 (프로그램 붙여넣기용)');
+      } else {
+        btnNl.className = 'px-3 py-1.5 rounded-md font-bold bg-indigo-600 text-white transition';
+        btnTab.className = 'px-3 py-1.5 rounded-md font-semibold text-slate-600 hover:bg-slate-100 transition';
+        showToast('복사 형식: 줄바꿈(Enter) 세로 3줄 (엑셀용)');
+      }
+    }
+
+    function copyField(idx, fieldKey) {
+      const r = generatedResults[idx];
+      if (!r) return;
+      const map = {
+        b1: { label: '전공시료(B₁)', vals: r.b1Vals },
+        b2: { label: '후공시료(B₂)', vals: r.b2Vals },
+        w1: { label: '포집전무게(W₁)', vals: r.w1Vals },
+        w2: { label: '포집후무게(W₂)', vals: r.w2Vals },
+      };
+      const item = map[fieldKey];
+      const sep = copyDelimiter === 'tab' ? '\t' : '\r\n';
+      // 작업환경측정 프로그램이 마지막 3번째 값까지 인식하도록 끝부분에도 구분자 추가
+      const text = item.vals.map(v => fmt5(v)).join(sep) + sep;
+
+      copyText(text, `[${r.sampleId}] ${item.label} 3개 값이 복사되었습니다.`);
+
+      if (!copyState[idx]) copyState[idx] = { b1: false, b2: false, w1: false, w2: false, manualDone: null };
+      copyState[idx][fieldKey] = true;
+      const omitBlank = isDedupBlankEnabled() && !r.isFirstInBlankGroup;
+      const allDone = omitBlank
+        ? (copyState[idx].w1 && copyState[idx].w2)
+        : (copyState[idx].b1 && copyState[idx].b2 && copyState[idx].w1 && copyState[idx].w2);
+      if (allDone) {
+        copyState[idx].manualDone = null;
+      }
+      renderPointCards();
+      updateProgressBar();
+    }
+
+    function togglePointDone(idx) {
+      if (!copyState[idx]) copyState[idx] = { b1: false, b2: false, w1: false, w2: false, manualDone: null };
+      const currentlyDone = isPointCompleted(idx);
+      copyState[idx].manualDone = !currentlyDone;
+      renderPointCards();
+      updateProgressBar();
+    }
+
+    function resetCopyState() {
+      generatedResults.forEach((_, idx) => {
+        copyState[idx] = { b1: false, b2: false, w1: false, w2: false, manualDone: null };
+      });
+      renderPointCards();
+      updateProgressBar();
+      showToast('모든 복사 상태가 초기화되었습니다.');
+    }
+
+    function updateProgressBar() {
+      const total = generatedResults.length;
+      let done = 0;
+      for (let i = 0; i < total; i++) {
+        if (isPointCompleted(i)) done++;
+      }
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      document.getElementById('progress-text').textContent = `완료 ${done} / ${total} 포인트 (${pct}%)`;
+      document.getElementById('progress-bar').style.width = `${pct}%`;
+    }
+
+    function renderPointCards() {
+      const container = document.getElementById('point-cards-container');
+      const dedupBlank = isDedupBlankEnabled();
+
+      container.innerHTML = generatedResults.map((r, idx) => {
+        const st = copyState[idx] || { b1: false, b2: false, w1: false, w2: false, manualDone: null };
+        const done = isPointCompleted(idx);
+        const omitBlank = dedupBlank && !r.isFirstInBlankGroup;
+
+        const allRows = [
+          { key: 'b1', name: '전공시료 (B₁)', mean: r.b1Mean, vals: r.b1Vals, copied: st.b1 },
+          { key: 'b2', name: '후공시료 (B₂)', mean: r.b2Mean, vals: r.b2Vals, copied: st.b2 },
+          { key: 'w1', name: '포집전무게 (W₁)', mean: r.w1Mean, vals: r.w1Vals, copied: st.w1 },
+          { key: 'w2', name: '포집후무게 (W₂)', mean: r.w2Mean, vals: r.w2Vals, copied: st.w2 },
+        ];
+        const rows = omitBlank ? allRows.slice(2) : allRows;
+
+        const diffBadge = r.diffPct !== null
+          ? `<span class="num text-[11px] font-bold ${r.diffPct >= 0 ? 'text-rose-600' : 'text-sky-600'}">(${r.diffPct >= 0 ? '+' : ''}${r.diffPct.toFixed(2)}%p)</span>`
+          : '';
+
+        const blankOmitBanner = omitBlank ? `
+          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-indigo-50/70 border border-indigo-200/80 text-[11px] text-indigo-800">
+            <span class="font-semibold">✓ 공시료 <strong class="num">${r.blankId || '-'}</strong> 최초 1회 입력으로 자동 연동 (생략됨)</span>
+            <span class="num text-indigo-600">B₁ ${fmt5(r.b1Mean)} / B₂ ${fmt5(r.b2Mean)}</span>
+          </div>
+        ` : '';
+
+        return `
+          <div class="rounded-xl border-2 transition-all ${done ? 'border-emerald-400 bg-emerald-50/30' : 'border-slate-200 bg-white'} overflow-hidden shadow-sm">
+            <!-- Card Header -->
+            <div class="px-4 py-3 ${done ? 'bg-emerald-50 border-b border-emerald-200' : 'bg-slate-50 border-b border-slate-200'} flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="num text-sm font-bold text-slate-900">${r.sampleId}</span>
+                  <span class="text-xs font-semibold text-slate-700">${r.worker || '근로자 미지정'}</span>
+                  <span class="num text-[11px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold">${r.blankId || '-'}</span>
+                </div>
+                <div class="text-[11px] text-slate-500 mt-0.5 truncate">
+                  ${r.hazard} · 농도 <strong class="num text-slate-800">${r.c.toFixed(5)}</strong> · 초과율 <strong class="num text-indigo-700">${r.pct.toFixed(2)}%</strong> ${diffBadge}
+                </div>
+              </div>
+              <button onclick="togglePointDone(${idx})" class="shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${done ? 'bg-emerald-600 text-white border-emerald-700 hover:bg-emerald-700' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'}">
+                ${done ? '완료 ✓' : '완료 체크'}
+              </button>
+            </div>
+
+            <!-- Horizontal Rows -->
+            <div class="p-3 space-y-2">
+              ${blankOmitBanner}
+              ${rows.map(row => `
+                <div class="flex items-center gap-2 p-1.5 rounded-lg border transition ${row.copied ? 'bg-emerald-50/70 border-emerald-200' : 'bg-slate-50/70 border-slate-200 hover:border-indigo-300'}">
+                  <div class="w-28 shrink-0 pl-1">
+                    <div class="text-xs font-bold ${row.copied ? 'text-emerald-800' : 'text-slate-700'}">${row.name}</div>
+                    <div class="num text-[10px] text-slate-500">평균 ${fmt5(row.mean)}</div>
+                  </div>
+                  <div onclick="copyField(${idx}, '${row.key}')" title="클릭하여 3개 값 복사"
+                       class="flex-1 grid grid-cols-3 gap-1.5 cursor-pointer select-none">
+                    ${row.vals.map(v => `
+                      <div class="num text-center text-xs font-semibold py-1.5 px-1 rounded border ${row.copied ? 'bg-white text-emerald-700 border-emerald-200' : 'bg-white text-slate-800 border-slate-200 hover:border-indigo-400'}">
+                        ${fmt5(v)}
+                      </div>
+                    `).join('')}
+                  </div>
+                  <button onclick="copyField(${idx}, '${row.key}')"
+                          class="w-20 shrink-0 py-1.5 rounded-lg text-xs font-bold transition ${row.copied ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-indigo-600 hover:bg-indigo-700 text-white'}">
+                    ${row.copied ? '복사됨 ✓' : '복사'}
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleAuxPanel(panelId) {
+      const el = document.getElementById(panelId);
+      const icon = document.getElementById(`${panelId}-icon`);
+      const isHidden = el.classList.contains('hidden');
+      if (isHidden) {
+        el.classList.remove('hidden');
+        icon.textContent = '접기 ▲';
+      } else {
+        el.classList.add('hidden');
+        icon.textContent = '펼치기 ▼';
+      }
+    }
+
+    function renderSummaryTable() {
+      const passCount = generatedResults.filter(r => r.isPass).length;
+      document.getElementById('summary-count-badge').textContent = `${passCount}/${generatedResults.length}건 PASS`;
+
+      document.getElementById('summary-tbody').innerHTML = generatedResults.map((r) => {
+        const prevStr = r.prevPct !== null ? `${r.prevPct.toFixed(2)}%` : '<span class="text-slate-400">미보유</span>';
+        let diffHtml = '<span class="text-slate-400">-</span>';
+        if (r.diffPct !== null) {
+          const sign = r.diffPct >= 0 ? '+' : '';
+          const color = r.diffPct > 0 ? 'text-rose-600' : (r.diffPct < 0 ? 'text-sky-600' : 'text-slate-500');
+          diffHtml = `<span class="font-bold ${color}">${sign}${r.diffPct.toFixed(2)}%p</span>`;
+        }
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="p-2.5 font-semibold text-slate-900">${r.sampleId}</td>
+            <td class="p-2.5 font-sans text-slate-700">${r.worker || '-'}</td>
+            <td class="p-2.5 font-sans text-slate-600">${r.hazard || '-'}</td>
+            <td class="p-2.5 text-right text-slate-600">${prevStr}</td>
+            <td class="p-2.5 text-right font-semibold text-slate-900">${r.c.toFixed(5)}</td>
+            <td class="p-2.5 text-right font-bold text-indigo-700">${r.pct.toFixed(2)}%</td>
+            <td class="p-2.5 text-right">${diffHtml}</td>
+            <td class="p-2.5 text-right text-slate-800">${fmt5(r.dW)}</td>
+            <td class="p-2.5 text-right text-slate-600">${fmt5(r.dB)}</td>
+            <td class="p-2.5 text-center">
+              ${r.isPass
+                ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[11px]">PASS</span>'
+                : '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-[11px]">CHECK</span>'}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderPure4LineText() {
+      const dedupBlank = isDedupBlankEnabled();
+      const blocks = generatedResults.map(r => {
+        const omitBlank = dedupBlank && !r.isFirstInBlankGroup;
+        if (omitBlank) {
+          return [
+            `[${r.sampleId} / ${r.worker || '-'} / ${r.blankId || '-'} (공시료 자동연동 - 포집전/후 2줄)]`,
+            r.w1Vals.map(v => fmt5(v)).join('\t') + '\t',
+            r.w2Vals.map(v => fmt5(v)).join('\t') + '\t',
+          ].join('\n');
+        }
+        return [
+          `[${r.sampleId} / ${r.worker || '-'} / ${r.blankId || '-'}]`,
+          r.b1Vals.map(v => fmt5(v)).join('\t') + '\t',
+          r.b2Vals.map(v => fmt5(v)).join('\t') + '\t',
+          r.w1Vals.map(v => fmt5(v)).join('\t') + '\t',
+          r.w2Vals.map(v => fmt5(v)).join('\t') + '\t',
+        ].join('\n');
+      });
+      document.getElementById('pure-4line-output').value = blocks.join('\n\n');
+    }
+
+    // ==========================================
+    // SheetJS Excel Export
+    // ==========================================
+    function downloadExcel() {
+      if (generatedResults.length === 0) {
+        showToast('먼저 중량 데이터를 생성해 주세요.', 'error');
+        return;
+      }
+      try {
+        const dateStr = document.getElementById('meta-date').value || '미지정';
+        const wpStr = document.getElementById('meta-workplace').value || '미지정';
+
+        const summaryAoa = [
+          ['측정일', dateStr, '사업장', wpStr],
+          [],
+          ['시료번호', '근로자명', '유해인자', '공시료번호', '필터그룹', '시간(min)', '유량(L/min)', 'OEL', '전회초과율(%)', '금회농도C(mg/m³)', '금회초과율(%)', '증감(%p)', '전공시(B1)', '후공시(B2)', '포집전(W1)', '포집후(W2)']
+        ];
+
+        const rawAoa = [
+          ['시료번호', '근로자명', '항목', '1회차', '2회차', '3회차', '평균']
+        ];
+
+        for (const r of generatedResults) {
+          summaryAoa.push([
+            r.sampleId, r.worker, r.hazard, r.blankId, r.filterGroup,
+            r.time, r.flow, r.oel,
+            r.prevPct !== null ? `${r.prevPct.toFixed(2)}%` : '미보유',
+            Number(r.c.toFixed(5)), `${r.pct.toFixed(2)}%`,
+            r.diffPct !== null ? `${r.diffPct >= 0 ? '+' : ''}${r.diffPct.toFixed(2)}%p` : '-',
+            r.b1Mean, r.b2Mean, r.w1Mean, r.w2Mean
+          ]);
+
+          rawAoa.push([r.sampleId, r.worker, '전공시료(B1)', r.b1Vals[0], r.b1Vals[1], r.b1Vals[2], r.b1Mean]);
+          rawAoa.push(['', '', '후공시료(B2)', r.b2Vals[0], r.b2Vals[1], r.b2Vals[2], r.b2Mean]);
+          rawAoa.push(['', '', '포집전무게(W1)', r.w1Vals[0], r.w1Vals[1], r.w1Vals[2], r.w1Mean]);
+          rawAoa.push(['', '', '포집후무게(W2)', r.w2Vals[0], r.w2Vals[1], r.w2Vals[2], r.w2Mean]);
+          rawAoa.push(['', '', '', '', '', '', '']);
+        }
+
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryAoa), '요약대장');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rawAoa), '포인트별_4줄_데이터');
+
+        const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        XLSX.writeFile(wb, `중량분석대장_${today}.xlsx`);
+        showToast('엑셀(.xlsx) 파일이 다운로드되었습니다.');
+      } catch (err) {
+        console.error(err);
+        showToast('엑셀 파일 생성 중 오류가 발생했습니다.', 'error');
+      }
+    }
+
+    // ==========================================
+    // Tab 2: Formula Validator
+    // ==========================================
+    function fillValidatorExample() {
+      document.getElementById('val-b1').value = '0.04394';
+      document.getElementById('val-b2').value = '0.04394';
+      document.getElementById('val-w1').value = '0.04421';
+      document.getElementById('val-w2').value = '0.04467';
+      document.getElementById('val-q').value = '2.043';
+      document.getElementById('val-t').value = '360';
+      document.getElementById('val-oel').value = '5';
+      calculateValidator();
+    }
+
+    function calculateValidator() {
+      const b1 = parseFloat(document.getElementById('val-b1').value) || 0;
+      const b2 = parseFloat(document.getElementById('val-b2').value) || 0;
+      const w1 = parseFloat(document.getElementById('val-w1').value) || 0;
+      const w2 = parseFloat(document.getElementById('val-w2').value) || 0;
+      const q = parseFloat(document.getElementById('val-q').value) || 0;
+      const t = parseFloat(document.getElementById('val-t').value) || 0;
+      const oel = parseFloat(document.getElementById('val-oel').value) || 0;
+
+      const dw = round5(w2 - w1);
+      const db = round5(b2 - b1);
+      const net = round5(dw - db);
+      const vol = q * t;
+
+      const c = vol > 0 ? (net * 1e6) / vol : 0;
+      const twa = c * (t / 480);
+      const pctC = oel > 0 ? (c / oel) * 100 : 0;
+      const pctTwa = oel > 0 ? (twa / oel) * 100 : 0;
+
+      document.getElementById('val-dw').textContent = `${fmt5(dw)} g`;
+      document.getElementById('val-db').textContent = `${fmt5(db)} g`;
+      document.getElementById('val-net').textContent = `${fmt5(net)} g`;
+      document.getElementById('val-vol').textContent = `${vol.toFixed(2)} L`;
+      document.getElementById('val-c').textContent = c.toFixed(5);
+      document.getElementById('val-twa').textContent = twa.toFixed(5);
+      document.getElementById('val-pct-c').innerHTML = `${pctC.toFixed(2)} % <span class="text-[11px] font-normal text-slate-400">(C 기준)</span>`;
+      document.getElementById('val-pct-twa').textContent = `${pctTwa.toFixed(2)} % (TWA 기준)`;
+
+      const badge = document.getElementById('val-status-badge');
+      const warnBox = document.getElementById('val-warning-box');
+      const warnings = [];
+
+      if (dw <= db) warnings.push('• 물리법칙 위배: 측정시료 변화량(ΔW)이 공시료 변화량(ΔB)보다 작거나 같습니다.');
+      if (db < 0 || db > 0.00002) warnings.push('• 공시료 변동 주의: ΔB가 권장 범위(0.00000 ~ 0.00002 g)를 벗어났습니다.');
+      if (pctC >= 50) warnings.push('• 노출기준 50% 이상: C 기준 노출기준의 50%를 초과했습니다.');
+
+      if (warnings.length > 0) {
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40';
+        badge.textContent = 'FAIL / 주의';
+        warnBox.innerHTML = warnings.join('<br>');
+        warnBox.classList.remove('hidden');
+      } else {
+        badge.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        badge.textContent = 'PASS (정상)';
+        warnBox.classList.add('hidden');
+      }
+    }
+
+    // Initialize
+    window.onload = function () {
+      updateApiKeyBadge();
+      setupImageEvents();
+      renderFilterGroups();
+      toggleBlankRangeInputs();
+      loadSampleData();
+      calculateValidator();
+    };
+  </script>
+</body>
+</html>
